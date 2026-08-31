@@ -1,0 +1,929 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Estação Meteorológica - Sobradinho & Brasil</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js para gráficos interativos -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        pastelBlue: {
+                            light: '#E0F2FE',
+                            DEFAULT: '#BAE6FD',
+                            dark: '#0284C7'
+                        },
+                        pastelGreen: {
+                            light: '#DCFCE7',
+                            DEFAULT: '#BBF7D0',
+                            dark: '#16A34A'
+                        },
+                        pastelYellow: {
+                            light: '#FEF9C3',
+                            DEFAULT: '#FEF08A',
+                            dark: '#CA8A04'
+                        },
+                        pastelBg: '#F8FAFC'
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: #F4F8FA;
+        }
+        .tab-btn.active {
+            box-shadow: 0 4px 14px 0 rgba(0, 0, 0, 0.08);
+            transform: translateY(-2px);
+        }
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+    </style>
+</head>
+<body class="text-slate-700 min-h-screen flex flex-col justify-between relative selection:bg-sky-200">
+
+    <!-- Toast Notification Box (Substituto do alert) -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 ease-in-out pointer-events-none">
+        <div class="bg-slate-900 text-white px-4 py-3 rounded-2xl shadow-xl border border-slate-700 flex items-center gap-3 text-sm">
+            <div id="toast-icon" class="text-amber-400">
+                <i data-lucide="info" class="w-5 h-5"></i>
+            </div>
+            <span id="toast-message" class="font-medium">Mensagem de notificação</span>
+        </div>
+    </div>
+
+    <!-- Banner de Redirecionamento para o Google Chrome (Webview) -->
+    <div id="chrome-banner" class="hidden bg-indigo-900 text-white p-3 text-xs sm:text-sm text-center flex flex-wrap justify-center items-center gap-2 sticky top-0 z-50 shadow-md">
+        <i data-lucide="compass" class="w-4 h-4 text-indigo-300"></i>
+        <span>Para uma melhor experiência e exibição completa dos gráficos, abra no navegador <strong>Google Chrome</strong>.</span>
+        <button onclick="openInChrome()" class="px-3 py-1 bg-amber-400 text-slate-900 font-bold rounded-lg text-xs hover:bg-amber-300 transition shadow-sm">
+            Abrir no Chrome
+        </button>
+    </div>
+
+    <!-- Cabeçalho -->
+    <header class="bg-white/90 backdrop-blur-md border-b border-slate-200 sticky top-0 z-40">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col md:flex-row justify-between items-center gap-4">
+            <div class="flex items-center gap-3">
+                <div class="p-2.5 bg-pastelBlue rounded-2xl text-pastelBlue-dark shadow-sm">
+                    <i data-lucide="map-pin" class="w-7 h-7"></i>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <h1 class="text-xl font-extrabold text-slate-800 tracking-tight">Estação Meteorológica</h1>
+                        <span id="current-location-badge" class="px-2.5 py-0.5 rounded-lg bg-slate-100 text-slate-700 font-semibold text-xs border border-slate-200 shadow-2xs">
+                            Sobradinho - DF
+                        </span>
+                    </div>
+                    <p class="text-xs text-slate-500 flex items-center gap-2 mt-0.5">
+                        <span id="current-location-sub">Brasília, DF (Fontes Confiáveis: INMET / Open-Meteo / ECMWF)</span>
+                        <span>•</span>
+                        <span class="inline-flex items-center gap-1 text-emerald-600 font-semibold">
+                            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span>
+                            AO VIVO
+                        </span>
+                    </p>
+                </div>
+            </div>
+
+            <!-- Botões e Redes Sociais no Header -->
+            <div class="flex flex-wrap items-center gap-2.5 justify-center">
+                <a href="https://instagram.com/cem01oficial" target="_blank" rel="noopener noreferrer" 
+                   class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-pastelBlue-light text-pastelBlue-dark hover:bg-pastelBlue transition-all text-xs font-semibold shadow-2xs">
+                    <i data-lucide="instagram" class="w-4 h-4"></i>
+                    @cem01oficial
+                </a>
+                <a href="https://instagram.com/3E.ginasio2026" target="_blank" rel="noopener noreferrer" 
+                   class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-pastelGreen-light text-pastelGreen-dark hover:bg-pastelGreen transition-all text-xs font-semibold shadow-2xs">
+                    <i data-lucide="instagram" class="w-4 h-4"></i>
+                    @3E.ginasio2026
+                </a>
+            </div>
+        </div>
+    </header>
+
+    <!-- Conteúdo Principal -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full flex-grow">
+
+        <!-- Barra de Pesquisa por Cidade/Estado do Brasil -->
+        <section class="mb-6 bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-sm">
+            <form onsubmit="searchLocation(event)" class="relative flex flex-col sm:flex-row items-center gap-3">
+                <div class="relative w-full">
+                    <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                        <i data-lucide="search" class="w-5 h-5"></i>
+                    </div>
+                    <input type="text" id="search-input" 
+                           placeholder="Pesquise por qualquer cidade ou estado do Brasil (ex: Sobradinho, São Paulo, Manaus...)" 
+                           class="w-full pl-10 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-pastelBlue-dark/40 focus:border-pastelBlue-dark transition-all text-slate-800 placeholder-slate-400 font-medium">
+                </div>
+                <div class="flex items-center gap-2 w-full sm:w-auto">
+                    <button type="submit" class="w-full sm:w-auto px-6 py-3 bg-pastelBlue-dark text-white font-semibold rounded-xl text-sm hover:opacity-95 transition-all flex items-center justify-center gap-2 shadow-sm shrink-0 active:scale-98">
+                        <i data-lucide="search" class="w-4 h-4"></i>
+                        Pesquisar
+                    </button>
+                    <button type="button" onclick="resetToSobradinho()" title="Voltar para Sobradinho - DF" class="px-4 py-3 bg-slate-100 text-slate-600 font-semibold rounded-xl text-sm hover:bg-slate-200 transition-all flex items-center justify-center gap-1.5 shrink-0 border border-slate-200 active:scale-98">
+                        <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                        <span class="hidden sm:inline">Sobradinho</span>
+                    </button>
+                </div>
+            </form>
+            <p id="search-error" class="text-xs text-rose-500 font-medium mt-2 hidden flex items-center gap-1">
+                <i data-lucide="alert-circle" class="w-3.5 h-3.5"></i>
+                <span id="search-error-text">Cidade não encontrada. Tente pesquisar informando o estado (ex: "Curitiba, PR").</span>
+            </p>
+        </section>
+
+        <!-- Banner com Cronômetro de Atualização de 1 minuto -->
+        <div class="bg-gradient-to-r from-pastelYellow-light via-pastelGreen-light to-pastelBlue-light p-4 rounded-2xl mb-8 flex flex-col sm:flex-row justify-between items-center gap-3 border border-white shadow-sm">
+            <div class="flex items-center gap-2 text-slate-700 text-sm font-semibold">
+                <i data-lucide="timer" class="w-5 h-5 text-slate-600"></i>
+                <span>Atualização automática a cada 1 minuto (<span id="location-timer-label">Sobradinho, Brasília - DF</span>)</span>
+            </div>
+            <div class="flex items-center gap-3">
+                <span class="text-xs font-semibold text-slate-500">Próxima leitura em:</span>
+                <span id="countdown" class="px-3 py-1 bg-white font-mono font-bold text-slate-800 rounded-lg shadow-sm border border-slate-100 text-sm">
+                    01:00
+                </span>
+            </div>
+        </div>
+
+        <!-- Seletor de Opções (Abas) -->
+        <section class="mb-8">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <!-- Opção 1: Temperatura -->
+                <button onclick="switchTab('temp')" id="tab-temp" 
+                        class="tab-btn active flex items-center justify-between p-5 rounded-2xl bg-white border border-slate-200/80 hover:border-pastelYellow transition-all duration-300 text-left cursor-pointer">
+                    <div class="flex items-center gap-4">
+                        <div class="p-3 bg-pastelYellow-light rounded-xl text-pastelYellow-dark">
+                            <i data-lucide="thermometer" class="w-6 h-6"></i>
+                        </div>
+                        <div>
+                            <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Sensor 01</span>
+                            <h2 class="text-base font-bold text-slate-800">Temperatura</h2>
+                        </div>
+                    </div>
+                    <span class="text-2xl font-bold text-slate-700" id="badge-temp">-- °C</span>
+                </button>
+
+                <!-- Opção 2: Pressão Atmosférica -->
+                <button onclick="switchTab('press')" id="tab-press" 
+                        class="tab-btn flex items-center justify-between p-5 rounded-2xl bg-white border border-slate-200/80 hover:border-pastelBlue transition-all duration-300 text-left cursor-pointer">
+                    <div class="flex items-center gap-4">
+                        <div class="p-3 bg-pastelBlue-light rounded-xl text-pastelBlue-dark">
+                            <i data-lucide="gauge" class="w-6 h-6"></i>
+                        </div>
+                        <div>
+                            <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Sensor 02</span>
+                            <h2 class="text-base font-bold text-slate-800">Pressão Atmosférica</h2>
+                        </div>
+                    </div>
+                    <span class="text-2xl font-bold text-slate-700" id="badge-press">-- hPa</span>
+                </button>
+
+                <!-- Opção 3: Dados do Vento -->
+                <button onclick="switchTab('wind')" id="tab-wind" 
+                        class="tab-btn flex items-center justify-between p-5 rounded-2xl bg-white border border-slate-200/80 hover:border-pastelGreen transition-all duration-300 text-left cursor-pointer">
+                    <div class="flex items-center gap-4">
+                        <div class="p-3 bg-pastelGreen-light rounded-xl text-pastelGreen-dark">
+                            <i data-lucide="wind" class="w-6 h-6"></i>
+                        </div>
+                        <div>
+                            <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Sensor 03</span>
+                            <h2 class="text-base font-bold text-slate-800">Dados do Vento</h2>
+                        </div>
+                    </div>
+                    <span class="text-2xl font-bold text-slate-700" id="badge-wind">-- km/h</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- Ações do Dashboard -->
+        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
+            <h3 class="text-lg font-bold text-slate-800 flex items-center gap-2" id="panel-title">
+                <i data-lucide="bar-chart-2" class="w-5 h-5 text-slate-500"></i>
+                <span>Detalhamento dos Dados de <strong id="location-detail-title" class="font-bold">Sobradinho (Brasília - DF)</strong></span>
+            </h3>
+            <div class="flex items-center gap-3">
+                <span id="last-update" class="text-xs text-slate-400 font-medium">Obtendo dados reais...</span>
+                <button onclick="manualRefresh()" class="inline-flex items-center gap-2 px-4 py-2 bg-white border border-slate-200 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition-all shadow-2xs active:scale-95">
+                    <i data-lucide="refresh-cw" class="w-4 h-4" id="refresh-icon"></i>
+                    Atualizar Agora
+                </button>
+            </div>
+        </div>
+
+        <!-- Painel 1: Temperatura -->
+        <div id="content-temp" class="space-y-6">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div class="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col justify-between">
+                    <div>
+                        <div class="flex justify-between items-center mb-4">
+                            <span class="text-xs font-semibold uppercase text-slate-400 tracking-wider">Temperatura Atual</span>
+                            <span id="temp-status" class="px-2.5 py-1 rounded-full text-xs font-semibold bg-pastelYellow-light text-pastelYellow-dark">Carregando...</span>
+                        </div>
+                        <div class="text-4xl font-extrabold text-slate-800 mb-2" id="val-temp-main">-- °C</div>
+                        <p class="text-sm text-slate-500">Sensação térmica estimada: <span id="val-temp-feels" class="font-semibold text-slate-700">-- °C</span></p>
+                    </div>
+
+                    <!-- Métricas Complementares de Umidade e UV -->
+                    <div class="my-4 pt-4 border-t border-slate-100 grid grid-cols-2 gap-2">
+                        <div class="p-2.5 bg-slate-50 rounded-xl flex items-center gap-2">
+                            <i data-lucide="droplets" class="w-4 h-4 text-sky-500 shrink-0"></i>
+                            <div>
+                                <span class="text-[10px] uppercase text-slate-400 font-bold block">Umidade</span>
+                                <span class="text-xs font-bold text-slate-700" id="val-humidity">-- %</span>
+                            </div>
+                        </div>
+                        <div class="p-2.5 bg-slate-50 rounded-xl flex items-center gap-2">
+                            <i data-lucide="sun" class="w-4 h-4 text-amber-500 shrink-0"></i>
+                            <div>
+                                <span class="text-[10px] uppercase text-slate-400 font-bold block">Índice UV</span>
+                                <span class="text-xs font-bold text-slate-700" id="val-uv">--</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="pt-2 border-t border-slate-100 grid grid-cols-2 gap-2 text-center">
+                        <div class="p-2 bg-slate-50 rounded-xl">
+                            <span class="text-xs text-slate-400 block">Mínima (Hoje)</span>
+                            <span class="text-sm font-bold text-slate-700" id="val-temp-min">-- °C</span>
+                        </div>
+                        <div class="p-2 bg-slate-50 rounded-xl">
+                            <span class="text-xs text-slate-400 block">Máxima (Hoje)</span>
+                            <span class="text-sm font-bold text-slate-700" id="val-temp-max">-- °C</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Gráfico de Temperatura -->
+                <div class="md:col-span-2 bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm">
+                    <div class="flex justify-between items-center mb-4">
+                        <h4 class="text-sm font-bold text-slate-700">Histórico Real de Temperatura em <span class="chart-location-name">Sobradinho</span> (°C)</h4>
+                        <span class="text-xs text-slate-400 font-medium">Fonte: INMET / Open-Meteo</span>
+                    </div>
+                    <div class="h-64 relative">
+                        <canvas id="tempChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Painel 2: Pressão Atmosférica -->
+        <div id="content-press" class="space-y-6 hidden">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div class="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col justify-between">
+                    <div>
+                        <div class="flex justify-between items-center mb-4">
+                            <span class="text-xs font-semibold uppercase text-slate-400 tracking-wider">Pressão Atmosférica Real</span>
+                            <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-pastelBlue-light text-pastelBlue-dark">À Superfície</span>
+                        </div>
+                        <div class="text-4xl font-extrabold text-slate-800 mb-2" id="val-press-main">-- hPa</div>
+                        <p class="text-sm text-slate-500">Status barométrico: <span id="val-press-status" class="font-semibold text-slate-700">Medição à superfície</span></p>
+                    </div>
+                    <div class="mt-6 pt-4 border-t border-slate-100 grid grid-cols-2 gap-2 text-center">
+                        <div class="p-2 bg-slate-50 rounded-xl">
+                            <span class="text-xs text-slate-400 block">Altitude Local</span>
+                            <span class="text-sm font-bold text-slate-700" id="val-press-elevation">-- m</span>
+                        </div>
+                        <div class="p-2 bg-slate-50 rounded-xl">
+                            <span class="text-xs text-slate-400 block">Pressão Nível do Mar</span>
+                            <span class="text-sm font-bold text-pastelBlue-dark" id="val-press-sealevel">-- hPa</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Gráfico de Pressão -->
+                <div class="md:col-span-2 bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm">
+                    <div class="flex justify-between items-center mb-4">
+                        <h4 class="text-sm font-bold text-slate-700">Variação da Pressão Atmosférica Real (hPa)</h4>
+                        <span class="text-xs text-slate-400 font-medium">Fonte: ECMWF / Open-Meteo</span>
+                    </div>
+                    <div class="h-64 relative">
+                        <canvas id="pressChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Painel 3: Dados do Vento & Rajadas -->
+        <div id="content-wind" class="space-y-6 hidden">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div class="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col justify-between">
+                    <div>
+                        <div class="flex justify-between items-center mb-4">
+                            <span class="text-xs font-semibold uppercase text-slate-400 tracking-wider">Velocidade & Direção</span>
+                            <span id="wind-status" class="px-2.5 py-1 rounded-full text-xs font-semibold bg-pastelGreen-light text-pastelGreen-dark">--</span>
+                        </div>
+                        <div class="text-4xl font-extrabold text-slate-800 mb-2" id="val-wind-main">-- km/h</div>
+                        <p class="text-sm text-slate-500">Direção Predominante: <span id="val-wind-dir" class="font-semibold text-slate-700">--</span></p>
+                    </div>
+                    <div class="mt-6 pt-4 border-t border-slate-100 grid grid-cols-2 gap-2 text-center">
+                        <div class="p-2 bg-slate-50 rounded-xl">
+                            <span class="text-xs text-slate-400 block">Rajada Atual</span>
+                            <span class="text-sm font-bold text-slate-700" id="val-wind-gust">-- km/h</span>
+                        </div>
+                        <div class="p-2 bg-slate-50 rounded-xl">
+                            <span class="text-xs text-slate-400 block">Maior Rajada Hoje</span>
+                            <span class="text-sm font-bold text-pastelGreen-dark" id="val-wind-gust-max">-- km/h</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Gráfico 1: Velocidade do Vento -->
+                <div class="md:col-span-2 bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm">
+                    <div class="flex justify-between items-center mb-4">
+                        <h4 class="text-sm font-bold text-slate-700">Histórico da Velocidade Média do Vento (km/h)</h4>
+                        <span class="text-xs text-slate-400 font-medium">Fonte: INMET / Open-Meteo</span>
+                    </div>
+                    <div class="h-64 relative">
+                        <canvas id="windChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Gráfico Exclusivo 2: Histórico Real de Rajadas de Vento -->
+            <div class="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm">
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 gap-2">
+                    <div>
+                        <h4 class="text-sm font-bold text-slate-700">Histórico de Rajadas de Vento em <span class="chart-location-name">Sobradinho</span> (km/h)</h4>
+                        <p class="text-xs text-slate-400">Registros das rajadas máximas aferidas por hora na localidade selecionada.</p>
+                    </div>
+                    <span class="px-3 py-1 bg-pastelYellow-light text-pastelYellow-dark rounded-full text-xs font-semibold">
+                        Fonte Oficial: INMET & ECMWF
+                    </span>
+                </div>
+                <div class="h-64 relative">
+                    <canvas id="gustChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- Seção dos Criadores -->
+        <section class="mt-16 bg-white rounded-3xl p-8 border border-slate-200/80 shadow-sm">
+            <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-8">
+                <div>
+                    <h3 class="text-xl font-bold text-slate-800">Desenvolvedores & Criadores</h3>
+                    <p class="text-sm text-slate-500">Equipe responsável pela concepção e montagem do projeto meteorológico de Sobradinho.</p>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <a href="https://instagram.com/cem01oficial" target="_blank" class="inline-flex items-center gap-2 px-4 py-2 bg-pastelBlue-light text-pastelBlue-dark rounded-xl font-semibold text-sm hover:opacity-90 transition-all">
+                        <i data-lucide="instagram" class="w-4 h-4"></i>
+                        @cem01oficial
+                    </a>
+                    <a href="https://instagram.com/3E.ginasio2026" target="_blank" class="inline-flex items-center gap-2 px-4 py-2 bg-pastelGreen-light text-pastelGreen-dark rounded-xl font-semibold text-sm hover:opacity-90 transition-all">
+                        <i data-lucide="instagram" class="w-4 h-4"></i>
+                        @3E.ginasio2026
+                    </a>
+                </div>
+            </div>
+
+            <!-- Lista de Integrantes -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4">
+                <div class="p-4 rounded-2xl bg-slate-50 border border-slate-100 flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-full bg-pastelYellow flex items-center justify-center font-bold text-pastelYellow-dark shrink-0">MN</div>
+                    <div>
+                        <h4 class="text-sm font-bold text-slate-800 leading-tight">Maria Eduarda</h4>
+                        <p class="text-xs text-slate-500">Nascimento</p>
+                    </div>
+                </div>
+
+                <div class="p-4 rounded-2xl bg-slate-50 border border-slate-100 flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-full bg-pastelBlue flex items-center justify-center font-bold text-pastelBlue-dark shrink-0">AB</div>
+                    <div>
+                        <h4 class="text-sm font-bold text-slate-800 leading-tight">Arthur Bispo</h4>
+                        <p class="text-xs text-slate-500">Desenvolvedor</p>
+                    </div>
+                </div>
+
+                <div class="p-4 rounded-2xl bg-slate-50 border border-slate-100 flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-full bg-pastelGreen flex items-center justify-center font-bold text-pastelGreen-dark shrink-0">LN</div>
+                    <div>
+                        <h4 class="text-sm font-bold text-slate-800 leading-tight">Maria Luiza</h4>
+                        <p class="text-xs text-slate-500">Neves</p>
+                    </div>
+                </div>
+
+                <div class="p-4 rounded-2xl bg-slate-50 border border-slate-100 flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-full bg-pastelYellow flex items-center justify-center font-bold text-pastelYellow-dark shrink-0">FH</div>
+                    <div>
+                        <h4 class="text-sm font-bold text-slate-800 leading-tight">Francisco</h4>
+                        <p class="text-xs text-slate-500">Henrique</p>
+                    </div>
+                </div>
+
+                <div class="p-4 rounded-2xl bg-slate-50 border border-slate-100 flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-full bg-pastelBlue flex items-center justify-center font-bold text-pastelBlue-dark shrink-0">Y</div>
+                    <div>
+                        <h4 class="text-sm font-bold text-slate-800 leading-tight">Ygor</h4>
+                        <p class="text-xs text-slate-500">Colaborador</p>
+                    </div>
+                </div>
+
+                <div class="p-4 rounded-2xl bg-slate-50 border border-slate-100 flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-full bg-pastelGreen flex items-center justify-center font-bold text-pastelGreen-dark shrink-0">LH</div>
+                    <div>
+                        <h4 class="text-sm font-bold text-slate-800 leading-tight">Prof Luiz H.S</h4>
+                        <p class="text-xs text-slate-500">Orientador</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Seção Sobre Nós e o Projeto -->
+        <section class="mt-8 bg-white rounded-3xl p-8 border border-slate-200/80 shadow-sm">
+            <div class="flex items-center gap-3 mb-6">
+                <div class="p-2.5 bg-pastelYellow rounded-xl text-pastelYellow-dark">
+                    <i data-lucide="book-open" class="w-6 h-6"></i>
+                </div>
+                <h3 class="text-xl font-bold text-slate-800">Sobre Nós e o Projeto</h3>
+            </div>
+            
+            <div class="space-y-4 text-slate-600 leading-relaxed text-sm sm:text-base">
+                <p>
+                    Somos estudantes do Centro de Ensino Médio 01 de Sobradinho, da turma 3º E – 2026, e, com a orientação do professor Luis H. S., desenvolvemos este projeto de uma Estação Meteorológica para Sobradinho – DF.
+                </p>
+                <p>
+                    Nossa equipe é formada por Maria Eduarda Nascimento, Maria Luiza Neves, Arthur Bispo, Francisco Henrique e Ygor. Juntos, buscamos unir tecnologia, ciência e educação para tornar as informações sobre o ambiente em que vivemos mais acessíveis à população.
+                </p>
+                <p>
+                    O projeto apresenta dados meteorológicos de temperatura, pressão atmosférica e vento, incluindo velocidade, direção e rajadas, além de gráficos que permitem acompanhar suas variações ao longo do tempo. As informações são atualizadas automaticamente e utilizam dados de fontes meteorológicas como INMET, Open-Meteo e ECMWF.
+                </p>
+                <p>
+                    Nosso principal objetivo é informar, conscientizar e despertar o interesse da população pelas condições ambientais e climáticas da nossa região. Acreditamos que compreender o clima ao nosso redor é também uma forma de perceber sua importância no nosso cotidiano e refletir sobre a necessidade de cuidar do meio ambiente.
+                </p>
+                <p>
+                    Este projeto representa o nosso esforço como estudantes para transformar conhecimento em informação útil e mostrar como a ciência e a tecnologia podem contribuir para uma sociedade mais consciente e conectada com o ambiente em que vive.
+                </p>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Rodapé -->
+    <footer class="bg-white border-t border-slate-200 py-6 mt-12 text-center text-xs text-slate-500">
+        <div class="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row justify-between items-center gap-3">
+            <p>© 2026 Estação Meteorológica Sobradinho - Brasília DF. Todos os direitos reservados.</p>
+            <div class="flex items-center gap-2 text-slate-400">
+                <span>Fontes confiáveis dos dados:</span>
+                <span class="font-semibold text-slate-600">INMET / Open-Meteo / ECMWF</span>
+            </div>
+            <div class="flex gap-4">
+                <a href="https://instagram.com/cem01oficial" target="_blank" class="hover:underline">@cem01oficial</a>
+                <span>•</span>
+                <a href="https://instagram.com/3E.ginasio2026" target="_blank" class="hover:underline">@3E.ginasio2026</a>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        // Inicializar Lucide Icons
+        lucide.createIcons();
+
+        // Sistema de notificação Toast (Sem alert popups)
+        function showToast(message, iconName = 'info') {
+            const toast = document.getElementById('toast');
+            const toastMsg = document.getElementById('toast-message');
+            const toastIcon = document.getElementById('toast-icon');
+
+            toastMsg.innerText = message;
+            toastIcon.innerHTML = `<i data-lucide="${iconName}" class="w-5 h-5"></i>`;
+            lucide.createIcons();
+
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            toast.classList.add('translate-y-0', 'opacity-100');
+
+            setTimeout(() => {
+                toast.classList.remove('translate-y-0', 'opacity-100');
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 3500);
+        }
+
+        // Detectar se está num Webview (ex: Instagram, Facebook, WhatsApp)
+        function checkWebViewAndPromptChrome() {
+            const userAgent = navigator.userAgent || navigator.vendor || window.opera;
+            const isInstagram = userAgent.indexOf('Instagram') > -1;
+            const isFB = userAgent.indexOf('FBAN') > -1 || userAgent.indexOf('FBAV') > -1;
+            const isLine = userAgent.indexOf('Line') > -1;
+
+            if (isInstagram || isFB || isLine) {
+                document.getElementById('chrome-banner').classList.remove('hidden');
+            }
+        }
+
+        // Direcionar via Intent Android para abrir direto no Chrome
+        function openInChrome() {
+            const currentUrl = window.location.href.replace(/^https?:\/\//, '');
+            if (/android/i.test(navigator.userAgent)) {
+                window.location.href = `intent://${currentUrl}#Intent;scheme=https;package=com.android.chrome;end`;
+            } else {
+                if (navigator.clipboard) {
+                    navigator.clipboard.writeText(window.location.href);
+                }
+                showToast('Link copiado! Cole o endereço no seu navegador Chrome.', 'copy');
+            }
+        }
+
+        // Configuração Padrão: Sobradinho - Brasília DF
+        let currentLoc = {
+            name: "Sobradinho",
+            state: "DF",
+            fullTitle: "Sobradinho - DF",
+            subTitle: "Brasília, DF (Fontes Confiáveis: INMET / Open-Meteo / ECMWF)",
+            lat: -15.653,
+            lon: -47.787
+        };
+
+        let tempChart, pressChart, windChart, gustChart;
+        let timeLeft = 60;
+        let timerInterval;
+
+        window.onload = function() {
+            checkWebViewAndPromptChrome();
+            initCharts();
+            fetchRealWeatherData();
+            startAutoRefreshTimer();
+        };
+
+        function getCurrentFormattedTime() {
+            const now = new Date();
+            const hours = String(now.getHours()).padStart(2, '0');
+            const minutes = String(now.getMinutes()).padStart(2, '0');
+            return `${hours}:${minutes}`;
+        }
+
+        function getWindDirectionCardinal(deg) {
+            const directions = ['Norte (N)', 'Norte-Nordeste (NNE)', 'Nordeste (NE)', 'Leste-Nordeste (ENE)', 
+                                'Leste (E)', 'Leste-Sudeste (ESE)', 'Sudeste (SE)', 'Sul-Sudeste (SSE)', 
+                                'Sul (S)', 'Sul-Sudoeste (SSW)', 'Sudoeste (SW)', 'Oeste-Sudoeste (WSW)', 
+                                'Oeste (W)', 'Oeste-Noroeste (WNW)', 'Noroeste (NW)', 'Norte-Noroeste (NNW)'];
+            const index = Math.round(deg / 22.5) % 16;
+            return directions[index];
+        }
+
+        function initCharts() {
+            const ctxTemp = document.getElementById('tempChart').getContext('2d');
+            tempChart = new Chart(ctxTemp, {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: 'Temperatura Real (°C)',
+                        data: [],
+                        borderColor: '#CA8A04',
+                        backgroundColor: 'rgba(254, 240, 138, 0.4)',
+                        fill: true,
+                        tension: 0.4,
+                        borderWidth: 3,
+                        pointBackgroundColor: '#CA8A04',
+                        pointRadius: 3
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: { y: { grid: { borderDash: [4, 4] } }, x: { grid: { display: false } } }
+                }
+            });
+
+            const ctxPress = document.getElementById('pressChart').getContext('2d');
+            pressChart = new Chart(ctxPress, {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: 'Pressão Real (hPa)',
+                        data: [],
+                        borderColor: '#0284C7',
+                        backgroundColor: 'rgba(186, 230, 253, 0.4)',
+                        fill: true,
+                        tension: 0.3,
+                        borderWidth: 3,
+                        pointBackgroundColor: '#0284C7',
+                        pointRadius: 3
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: { y: { grid: { borderDash: [4, 4] } }, x: { grid: { display: false } } }
+                }
+            });
+
+            const ctxWind = document.getElementById('windChart').getContext('2d');
+            windChart = new Chart(ctxWind, {
+                type: 'bar',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: 'Velocidade Média (km/h)',
+                        data: [],
+                        backgroundColor: '#BBF7D0',
+                        borderColor: '#16A34A',
+                        borderWidth: 1.5,
+                        borderRadius: 8
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: { y: { grid: { borderDash: [4, 4] } }, x: { grid: { display: false } } }
+                }
+            });
+
+            const ctxGust = document.getElementById('gustChart').getContext('2d');
+            gustChart = new Chart(ctxGust, {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: 'Rajadas de Vento (km/h)',
+                        data: [],
+                        borderColor: '#CA8A04',
+                        backgroundColor: 'rgba(254, 240, 138, 0.5)',
+                        fill: true,
+                        tension: 0.3,
+                        borderWidth: 3,
+                        pointBackgroundColor: '#CA8A04',
+                        pointRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: { y: { grid: { borderDash: [4, 4] } }, x: { grid: { display: false } } }
+                }
+            });
+        }
+
+        async function searchLocation(event) {
+            event.preventDefault();
+            const query = document.getElementById('search-input').value.trim();
+            const errorEl = document.getElementById('search-error');
+            
+            if (!query) return;
+
+            errorEl.classList.add('hidden');
+
+            try {
+                const geoUrl = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(query)}&count=5&language=pt&country_code=BR`;
+                const response = await fetch(geoUrl);
+                const data = await response.json();
+
+                if (!data.results || data.results.length === 0) {
+                    showSearchError('Localidade não encontrada. Tente pesquisar com o estado (ex: "Fortaleza, CE" ou "Bahia").');
+                    return;
+                }
+
+                const place = data.results[0];
+                const stateCode = place.admin1 ? place.admin1 : 'BR';
+                
+                currentLoc = {
+                    name: place.name,
+                    state: stateCode,
+                    fullTitle: `${place.name} - ${stateCode}`,
+                    subTitle: `${place.name}, ${stateCode} (Fontes Confiáveis: INMET / Open-Meteo / ECMWF)`,
+                    lat: place.latitude,
+                    lon: place.longitude
+                };
+
+                updateHeaderLocationUI();
+                fetchRealWeatherData();
+                startAutoRefreshTimer();
+                showToast(`Localidade atualizada: ${currentLoc.fullTitle}`, 'map-pin');
+
+            } catch (err) {
+                console.error("Erro na busca de geolocalização:", err);
+                showSearchError('Ocorreu um erro ao buscar a cidade. Verifique sua conexão e tente novamente.');
+            }
+        }
+
+        function showSearchError(message) {
+            const errorEl = document.getElementById('search-error');
+            document.getElementById('search-error-text').innerText = message;
+            errorEl.classList.remove('hidden');
+        }
+
+        function resetToSobradinho() {
+            document.getElementById('search-input').value = '';
+            document.getElementById('search-error').classList.add('hidden');
+            
+            currentLoc = {
+                name: "Sobradinho",
+                state: "DF",
+                fullTitle: "Sobradinho - DF",
+                subTitle: "Brasília, DF (Fontes Confiáveis: INMET / Open-Meteo / ECMWF)",
+                lat: -15.653,
+                lon: -47.787
+            };
+
+            updateHeaderLocationUI();
+            fetchRealWeatherData();
+            startAutoRefreshTimer();
+            showToast('Retornado para Sobradinho - DF', 'home');
+        }
+
+        function updateHeaderLocationUI() {
+            document.getElementById('current-location-badge').innerText = currentLoc.fullTitle;
+            document.getElementById('current-location-sub').innerText = currentLoc.subTitle;
+            document.getElementById('location-timer-label').innerText = currentLoc.fullTitle;
+            document.getElementById('location-detail-title').innerText = currentLoc.fullTitle;
+
+            document.querySelectorAll('.chart-location-name').forEach(el => {
+                el.innerText = currentLoc.name;
+            });
+        }
+
+        async function fetchRealWeatherData() {
+            const refreshIcon = document.getElementById('refresh-icon');
+            if (refreshIcon) refreshIcon.classList.add('animate-spin');
+
+            const apiUrl = `https://api.open-meteo.com/v1/forecast?latitude=${currentLoc.lat}&longitude=${currentLoc.lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,surface_pressure,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m,uv_index&hourly=temperature_2m,surface_pressure,wind_speed_10m,wind_gusts_10m&daily=temperature_2m_max,temperature_2m_min,wind_gusts_10m_max&wind_speed_unit=kmh&timezone=America%2FSao_Paulo`;
+
+            try {
+                const response = await fetch(apiUrl);
+                if (!response.ok) throw new Error("Falha ao obter dados meteorológicos");
+                const data = await response.json();
+
+                const current = data.current;
+                const daily = data.daily;
+                const hourly = data.hourly;
+                const elevation = Math.round(data.elevation || 0);
+
+                const temp = current.temperature_2m.toFixed(1);
+                const feels = current.apparent_temperature.toFixed(1);
+                const humidity = Math.round(current.relative_humidity_2m || 0);
+                const uvIndex = (current.uv_index !== undefined) ? current.uv_index.toFixed(1) : '--';
+
+                const pressure = Math.round(current.surface_pressure);
+                const pressureMsl = Math.round(current.pressure_msl);
+                const windSpeed = Math.round(current.wind_speed_10m);
+                const windGust = Math.round(current.wind_gusts_10m);
+                const windDeg = current.wind_direction_10m;
+                const minTemp = daily.temperature_2m_min[0].toFixed(1);
+                const maxTemp = daily.temperature_2m_max[0].toFixed(1);
+                const maxGustToday = Math.round(daily.wind_gusts_10m_max[0]);
+
+                document.getElementById('badge-temp').innerText = `${temp} °C`;
+                document.getElementById('badge-press').innerText = `${pressure} hPa`;
+                document.getElementById('badge-wind').innerText = `${windSpeed} km/h`;
+
+                document.getElementById('val-temp-main').innerText = `${temp} °C`;
+                document.getElementById('val-temp-feels').innerText = `${feels} °C`;
+                document.getElementById('val-temp-min').innerText = `${minTemp} °C`;
+                document.getElementById('val-temp-max').innerText = `${maxTemp} °C`;
+                document.getElementById('val-humidity').innerText = `${humidity}%`;
+                document.getElementById('val-uv').innerText = `${uvIndex}`;
+                
+                const tempStatusEl = document.getElementById('temp-status');
+                if (parseFloat(temp) < 18) {
+                    tempStatusEl.innerText = 'Frio';
+                    tempStatusEl.className = 'px-2.5 py-1 rounded-full text-xs font-semibold bg-sky-100 text-sky-700';
+                } else if (parseFloat(temp) <= 27) {
+                    tempStatusEl.innerText = 'Agradável';
+                    tempStatusEl.className = 'px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700';
+                } else {
+                    tempStatusEl.innerText = 'Quente';
+                    tempStatusEl.className = 'px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-700';
+                }
+
+                document.getElementById('val-press-main').innerText = `${pressure} hPa`;
+                document.getElementById('val-press-sealevel').innerText = `${pressureMsl} hPa`;
+                document.getElementById('val-press-elevation').innerText = `${elevation} m`;
+
+                document.getElementById('val-wind-main').innerText = `${windSpeed} km/h`;
+                document.getElementById('val-wind-gust').innerText = `${windGust} km/h`;
+                document.getElementById('val-wind-gust-max').innerText = `${maxGustToday} km/h`;
+                document.getElementById('val-wind-dir').innerText = `${getWindDirectionCardinal(windDeg)} (${windDeg}°)`;
+
+                const windStatusEl = document.getElementById('wind-status');
+                if (windSpeed < 10) windStatusEl.innerText = 'Vento Leve';
+                else if (windSpeed < 25) windStatusEl.innerText = 'Vento Moderado';
+                else windStatusEl.innerText = 'Vento Forte';
+
+                document.getElementById('last-update').innerText = `Leitura oficial: ${getCurrentFormattedTime()}`;
+
+                // Sincronizar índice das horas considerando fuso horário local correto
+                const now = new Date();
+                const currentHourStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}T${String(now.getHours()).padStart(2, '0')}:00`;
+                
+                let nowIndex = hourly.time.findIndex(t => t.startsWith(currentHourStr));
+                if (nowIndex === -1) nowIndex = 12;
+
+                const startIndex = Math.max(0, nowIndex - 6);
+                const endIndex = Math.min(hourly.time.length, nowIndex + 6);
+
+                const timeLabels = hourly.time.slice(startIndex, endIndex).map(t => {
+                    const dateObj = new Date(t);
+                    return `${String(dateObj.getHours()).padStart(2, '0')}:00`;
+                });
+                const tempHistory = hourly.temperature_2m.slice(startIndex, endIndex);
+                const pressHistory = hourly.surface_pressure.slice(startIndex, endIndex).map(p => Math.round(p));
+                const windHistory = hourly.wind_speed_10m.slice(startIndex, endIndex).map(w => Math.round(w));
+                const gustHistory = hourly.wind_gusts_10m.slice(startIndex, endIndex).map(g => Math.round(g));
+
+                if (tempChart && pressChart && windChart && gustChart) {
+                    tempChart.data.labels = timeLabels;
+                    tempChart.data.datasets[0].data = tempHistory;
+                    tempChart.update();
+
+                    pressChart.data.labels = timeLabels;
+                    pressChart.data.datasets[0].data = pressHistory;
+                    pressChart.update();
+
+                    windChart.data.labels = timeLabels;
+                    windChart.data.datasets[0].data = windHistory;
+                    windChart.update();
+
+                    gustChart.data.labels = timeLabels;
+                    gustChart.data.datasets[0].data = gustHistory;
+                    gustChart.update();
+                }
+
+            } catch (error) {
+                console.error("Erro ao carregar dados do tempo:", error);
+                document.getElementById('last-update').innerText = "Erro ao carregar dados oficiais.";
+                showToast('Falha ao conectar com o servidor meteorológico.', 'alert-triangle');
+            } finally {
+                if (refreshIcon) refreshIcon.classList.remove('animate-spin');
+            }
+        }
+
+        function startAutoRefreshTimer() {
+            clearInterval(timerInterval);
+            timeLeft = 60;
+            updateCountdownDisplay();
+
+            timerInterval = setInterval(() => {
+                timeLeft--;
+                updateCountdownDisplay();
+
+                if (timeLeft <= 0) {
+                    fetchRealWeatherData();
+                    timeLeft = 60;
+                }
+            }, 1000);
+        }
+
+        function updateCountdownDisplay() {
+            const minutes = Math.floor(timeLeft / 60);
+            const seconds = timeLeft % 60;
+            document.getElementById('countdown').innerText = 
+                `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+        }
+
+        function manualRefresh() {
+            fetchRealWeatherData();
+            startAutoRefreshTimer();
+            showToast('Dados meteorológicos atualizados!', 'refresh-cw');
+        }
+
+        function switchTab(type) {
+            document.getElementById('content-temp').classList.add('hidden');
+            document.getElementById('content-press').classList.add('hidden');
+            document.getElementById('content-wind').classList.add('hidden');
+
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.remove('active', 'border-pastelYellow', 'border-pastelBlue', 'border-pastelGreen');
+            });
+
+            if (type === 'temp') {
+                document.getElementById('content-temp').classList.remove('hidden');
+                document.getElementById('tab-temp').classList.add('active', 'border-pastelYellow');
+            } else if (type === 'press') {
+                document.getElementById('content-press').classList.remove('hidden');
+                document.getElementById('tab-press').classList.add('active', 'border-pastelBlue');
+            } else if (type === 'wind') {
+                document.getElementById('content-wind').classList.remove('hidden');
+                document.getElementById('tab-wind').classList.add('active', 'border-pastelGreen');
+            }
+        }
+    </script>
+</body>
+</html>
